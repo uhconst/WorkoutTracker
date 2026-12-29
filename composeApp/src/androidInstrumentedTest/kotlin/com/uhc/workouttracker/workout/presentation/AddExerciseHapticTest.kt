@@ -67,7 +67,7 @@ class AddExerciseHapticTest {
             AddExerciseLayout(
                 muscleGroups = listOf(chest),
                 exercise = exercise,
-                onSaveExercise = { _, _, _ -> }
+                onSaveExercise = { _, _, _, _ -> }
             )
         }
         composeTestRule.onNodeWithText("Save").performClick()

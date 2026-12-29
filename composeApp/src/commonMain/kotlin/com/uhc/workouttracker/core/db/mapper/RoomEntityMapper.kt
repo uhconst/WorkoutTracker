@@ -1,10 +1,12 @@
 package com.uhc.workouttracker.core.db.mapper
 
 import com.uhc.workouttracker.core.db.entity.ExerciseEntity
+import com.uhc.workouttracker.core.db.entity.ExerciseGymEntity
+import com.uhc.workouttracker.core.db.entity.GymEntity
 import com.uhc.workouttracker.core.db.entity.MuscleGroupEntity
 import com.uhc.workouttracker.core.db.entity.WeightLogEntity
 import com.uhc.workouttracker.core.db.relation.ExerciseWithWeightLogs
-import com.uhc.workouttracker.core.db.relation.MuscleGroupWithExercises
+import com.uhc.workouttracker.gym.domain.model.Gym
 import com.uhc.workouttracker.muscle.domain.model.MuscleGroup
 import com.uhc.workouttracker.workout.domain.model.Exercise
 import com.uhc.workouttracker.workout.domain.model.MuscleWithExercises
@@ -21,13 +23,8 @@ fun ExerciseWithWeightLogs.toDomain(): Exercise = Exercise(
     name = exercise.name,
     description = exercise.description,
     muscleGroupId = exercise.muscleGroupId,
-    weightLogs = weightLogs.sortedBy { it.date }.map { it.toDomain() }
-)
-
-fun MuscleGroupWithExercises.toDomain(): MuscleWithExercises = MuscleWithExercises(
-    id = muscleGroup.id,
-    muscleName = muscleGroup.name,
-    exercises = exercises.map { it.toDomain() }
+    weightLogs = weightLogs.sortedBy { it.date }.map { it.toDomain() },
+    gymIds = gyms.map { it.gymId }.sorted()
 )
 
 fun MuscleWithExercises.toMuscleGroupEntity(): MuscleGroupEntity =
@@ -49,3 +46,11 @@ fun MuscleWithExercises.toWeightLogEntities(): List<WeightLogEntity> =
             WeightLogEntity(id = log.id, weight = log.weight, exerciseId = exercise.id, date = log.date)
         }
     }
+
+
+fun GymEntity.toDomain(): Gym = Gym(id = id, name = name)
+
+fun Gym.toEntity(): GymEntity = GymEntity(id = id, name = name)
+
+fun MuscleWithExercises.toExerciseGymEntities(): List<ExerciseGymEntity> =
+    exercises.flatMap { exercise -> exercise.gymIds.map { ExerciseGymEntity(exerciseId = exercise.id, gymId = it) } }

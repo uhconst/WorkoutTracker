@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,6 +77,8 @@ import com.uhc.workouttracker.core.theme.dimensions
 import com.uhc.workouttracker.core.ui.AnimatedButton
 import com.uhc.workouttracker.core.ui.WorkoutTextField
 import com.uhc.workouttracker.core.ui.WorkoutTrackerAppBar
+import com.uhc.workouttracker.gym.domain.model.Gym
+import com.uhc.workouttracker.gym.presentation.GymSwitcherHost
 import com.uhc.workouttracker.muscle.domain.model.MuscleGroup
 import com.uhc.workouttracker.navigation.LocalNavController
 import com.uhc.workouttracker.workout.domain.model.Exercise
@@ -88,6 +98,8 @@ fun AddExerciseScreen(
     val viewModel: AddExerciseViewModel = koinViewModel()
     val muscles by viewModel.muscles.collectAsState()
     val editingExercise by viewModel.editingExercise.collectAsState()
+    val gyms by viewModel.gyms.collectAsState()
+    val activeGym by viewModel.activeGym.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val isEditing = exerciseId != null
     var saveKey by remember { mutableStateOf(0) }
@@ -128,19 +140,39 @@ fun AddExerciseScreen(
         exercise = editingExercise,
         initialMuscleGroupId = initialMuscleGroupId,
         saveKey = saveKey,
-        onSaveExercise = { name, muscleGroupId, weight ->
-            viewModel.saveExercise(name, muscleGroupId, weight)
+        gyms = gyms,
+        activeGymId = activeGym?.id,
+        onSaveExercise = { name, muscleGroupId, weight, gymSelection ->
+            viewModel.saveExercise(
+                name = name,
+                muscleGroupId = muscleGroupId,
+                weight = weight,
+                gymIds = gymSelection.gymIds,
+                shared = gymSelection.shared,
+                gymChanges = gymSelection.changes
+            )
         },
         onDeleteExercise = if (isEditing) {
-            { viewModel.deleteExercise() }
+            { fromAllGyms -> viewModel.deleteExercise(fromAllGyms) }
         } else null,
         onViewExercises = if (!isEditing) {
             { navController?.navigate(com.uhc.workouttracker.navigation.NavRoute.WorkoutListDestination) { launchSingleTop = true } }
         } else null,
         drawerState = drawerState,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        topBarActions = { GymSwitcherHost() }
     )
 }
+
+/** Gym choices made on the form. */
+data class GymSelection(
+    /** Gyms to create the exercise in (create mode). */
+    val gymIds: List<Long> = emptyList(),
+    /** One shared weight across [gymIds] instead of a separate exercise per gym (create mode). */
+    val shared: Boolean = false,
+    /** Availability edits (edit mode). */
+    val changes: GymChanges = GymChanges()
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,12 +181,23 @@ fun AddExerciseLayout(
     exercise: Exercise? = null,
     initialMuscleGroupId: Long? = null,
     saveKey: Int = 0,
-    onSaveExercise: (name: String, muscleGroupId: Long, weight: Double) -> Unit = { _, _, _ -> },
-    onDeleteExercise: (() -> Unit)? = null,
+    gyms: List<Gym> = emptyList(),
+    activeGymId: Long? = null,
+    onSaveExercise: (name: String, muscleGroupId: Long, weight: Double, gyms: GymSelection) -> Unit = { _, _, _, _ -> },
+    onDeleteExercise: ((fromAllGyms: Boolean) -> Unit)? = null,
     onViewExercises: (() -> Unit)? = null,
     drawerState: DrawerState? = null,
-    snackbarHostState: SnackbarHostState? = null
+    snackbarHostState: SnackbarHostState? = null,
+    topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
+    // Gyms the exercise is in today (edit mode); a single gym means it has its own weight.
+    val currentGymIds = exercise?.gymIds.orEmpty()
+    var tickedGymIds by remember(exercise, activeGymId, saveKey) {
+        mutableStateOf(
+            if (exercise != null) currentGymIds.toSet() else setOfNotNull(activeGymId)
+        )
+    }
+    var sharedWeight by remember(exercise, saveKey) { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var exerciseName by remember(exercise, saveKey) { mutableStateOf(exercise?.name ?: "") }
     var selectedMuscleGroup by remember(exercise, muscleGroups, saveKey, initialMuscleGroupId) {
@@ -175,6 +218,7 @@ fun AddExerciseLayout(
     var exerciseNameError by remember { mutableStateOf(false) }
     var muscleGroupError by remember { mutableStateOf(false) }
     var weightError by remember { mutableStateOf(false) }
+    var gymError by remember { mutableStateOf(false) }
 
     // Animation state
     var shineBorder by remember { mutableStateOf(false) }
@@ -247,20 +291,38 @@ fun AddExerciseLayout(
     val isEditing = exercise != null
 
     if (showDeleteConfirmation) {
+        val sharedAcrossGyms = currentGymIds.size > 1
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
             title = { Text("Delete Exercise") },
-            text = { Text("Are you sure you want to delete this exercise? This action cannot be undone.") },
+            text = {
+                Text(
+                    if (sharedAcrossGyms) {
+                        "This exercise is shared by ${currentGymIds.size} gyms. Remove it from this gym only, or delete it everywhere?"
+                    } else {
+                        "Are you sure you want to delete this exercise? This action cannot be undone."
+                    }
+                )
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirmation = false
-                        haptic.perform(HapticType.Confirm)
-                        onDeleteExercise?.invoke()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
+                Column(horizontalAlignment = Alignment.End) {
+                    if (sharedAcrossGyms) {
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirmation = false
+                                haptic.perform(HapticType.Confirm)
+                                onDeleteExercise?.invoke(false)
+                            }
+                        ) { Text("Remove from this gym") }
+                    }
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirmation = false
+                            haptic.perform(HapticType.Confirm)
+                            onDeleteExercise?.invoke(true)
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) { Text(if (sharedAcrossGyms) "Delete from all gyms" else "Delete") }
                 }
             },
             dismissButton = {
@@ -274,7 +336,8 @@ fun AddExerciseLayout(
     WorkoutTrackerAppBar(
         title = if (isEditing) "Edit Exercise" else "Add Exercise",
         drawerState = drawerState,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        actions = topBarActions
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -289,7 +352,9 @@ fun AddExerciseLayout(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(Theme.dimensions.spacing.medium),
+                        .verticalScroll(rememberScrollState())
+                        .padding(Theme.dimensions.spacing.medium)
+                        .padding(bottom = 160.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     ExposedDropdownMenuBox(
@@ -385,6 +450,22 @@ fun AddExerciseLayout(
                             Icon(Icons.Default.Add, contentDescription = "Increase weight")
                         }
                     }
+
+                    if (gyms.isNotEmpty()) {
+                        GymAvailabilitySection(
+                            gyms = gyms,
+                            activeGymId = activeGymId,
+                            tickedGymIds = tickedGymIds,
+                            isEditing = isEditing,
+                            currentGymIds = currentGymIds,
+                            sharedWeight = sharedWeight,
+                            onToggleGym = { id, checked ->
+                                haptic.perform(HapticType.Selection)
+                                tickedGymIds = if (checked) tickedGymIds + id else tickedGymIds - id
+                            },
+                            onSharedChange = { sharedWeight = it }
+                        )
+                    }
                 }
             }
 
@@ -420,15 +501,28 @@ fun AddExerciseLayout(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         exerciseNameError = exerciseName.isBlank()
+                        gymError = tickedGymIds.isEmpty() && gyms.isNotEmpty()
                         muscleGroupError = selectedMuscleGroup == null
                         weightError = weight.isBlank() || weight.toDoubleOrNull() == null
 
-                        if (!exerciseNameError && !muscleGroupError && !weightError) {
+                        if (!exerciseNameError && !muscleGroupError && !weightError && !gymError) {
                             haptic.perform(HapticType.Confirm)
+                            val selection = if (isEditing) {
+                                val added = (tickedGymIds - currentGymIds.toSet()).toList()
+                                val removed = (currentGymIds.toSet() - tickedGymIds).toList()
+                                if (currentGymIds.size > 1) {
+                                    GymSelection(changes = GymChanges(linkTo = added, unlinkFrom = removed))
+                                } else {
+                                    GymSelection(changes = GymChanges(copyTo = added))
+                                }
+                            } else {
+                                GymSelection(gymIds = tickedGymIds.toList(), shared = sharedWeight)
+                            }
                             onSaveExercise(
                                 exerciseName,
                                 selectedMuscleGroup!!.id,
-                                weight.toDouble()
+                                weight.toDouble(),
+                                selection
                             )
                         } else {
                             haptic.perform(HapticType.Reject)
@@ -476,6 +570,96 @@ fun AddExerciseLayout(
     }
 }
 
+@Composable
+private fun GymAvailabilitySection(
+    gyms: List<Gym>,
+    activeGymId: Long?,
+    tickedGymIds: Set<Long>,
+    isEditing: Boolean,
+    currentGymIds: List<Long>,
+    sharedWeight: Boolean,
+    onToggleGym: (Long, Boolean) -> Unit,
+    onSharedChange: (Boolean) -> Unit
+) {
+    val activeName = gyms.firstOrNull { it.id == activeGymId }?.name
+    Column(modifier = Modifier.fillMaxWidth().padding(top = Theme.dimensions.spacing.medium)) {
+        Text(
+            text = if (isEditing) "Available in" else "Add to",
+            style = MaterialTheme.typography.titleSmall
+        )
+        if (!isEditing && activeName != null && tickedGymIds == setOfNotNull(activeGymId)) {
+            Text(
+                text = "Adding to: $activeName",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        gyms.forEach { gym ->
+            val checked = gym.id in tickedGymIds
+            // Never allow leaving an exercise with no gym (and an own-gym exercise keeps its own gym).
+            val locked = (checked && tickedGymIds.size == 1) ||
+                (isEditing && currentGymIds.size == 1 && gym.id in currentGymIds)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = checked,
+                        enabled = !locked,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggleGym(gym.id, it) }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = checked, onCheckedChange = null, enabled = !locked)
+                Text(
+                    text = gym.name,
+                    modifier = Modifier.padding(start = Theme.dimensions.spacing.small)
+                )
+            }
+        }
+        if (isEditing && currentGymIds.size == 1 && tickedGymIds.size > 1) {
+            Text(
+                text = "Other gyms get their own copy, starting at the current weight.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (isEditing && currentGymIds.size > 1) {
+            Text(
+                text = "Weight and history are shared across these gyms.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!isEditing && tickedGymIds.size > 1) {
+            Text(
+                text = "Weight across gyms",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = Theme.dimensions.spacing.small)
+            )
+            listOf(
+                false to "Separate weight per gym (machines)",
+                true to "Same weight in every gym (free weights)"
+            ).forEach { (value, label) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = sharedWeight == value,
+                            role = Role.RadioButton,
+                            onValueChange = { onSharedChange(value) }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = sharedWeight == value, onClick = null)
+                    Text(text = label, modifier = Modifier.padding(start = Theme.dimensions.spacing.small))
+                }
+            }
+        }
+    }
+}
+
 private fun Modifier.shineBorder(color: Color): Modifier = this.drawWithContent {
     drawContent()
     drawRoundRect(
@@ -497,7 +681,7 @@ private fun AddExercisePreview() {
     WorkoutTrackerTheme {
         AddExerciseLayout(
             muscleGroups = previewMuscleGroups,
-            onSaveExercise = { _, _, _ -> },
+            onSaveExercise = { _, _, _, _ -> },
             onViewExercises = {}
         )
     }
@@ -515,7 +699,7 @@ private fun AddExerciseEditPreview() {
                 muscleGroupId = 1,
                 weightLogs = listOf(WeightLog(id = 1, weight = 80f, exerciseId = 1))
             ),
-            onSaveExercise = { _, _, _ -> },
+            onSaveExercise = { _, _, _, _ -> },
             onDeleteExercise = {}
         )
     }

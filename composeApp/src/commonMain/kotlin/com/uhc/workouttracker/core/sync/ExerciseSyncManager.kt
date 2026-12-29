@@ -1,5 +1,8 @@
 package com.uhc.workouttracker.core.sync
 
+import com.uhc.workouttracker.gym.data.dto.GymDto
+import com.uhc.workouttracker.gym.data.dto.NewGymDto
+import com.uhc.workouttracker.gym.domain.model.Gym
 import com.uhc.workouttracker.muscle.data.dto.MuscleGroupDto
 import com.uhc.workouttracker.muscle.data.local.MuscleGroupLocalDataSource
 import com.uhc.workouttracker.muscle.data.mapper.toDomain
@@ -57,16 +60,29 @@ class ExerciseSyncManager(
             id,
             created_at,
             weight
+        ),
+        exercise_gyms(
+            gym_id
         )
     )
 """.trimIndent()
         )
+        val gyms = fetchGymsEnsuringDefault()
         val groups = client.from("muscle_groups")
             .select(columns = columns)
             .decodeList<MuscleWithExercisesDto>()
             .map { it.toDomain() }
-        println("[Progression] syncExercises: about to replaceAll — this will cascade-delete exercise_progressions")
-        exerciseLocal.replaceAll(groups)
-        println("[Progression] syncExercises: replaceAll done")
+        exerciseLocal.replaceAll(gyms, groups)
+    }
+
+    /** Every user needs at least one gym; accounts created after the gym migration get "Default" here. */
+    private suspend fun fetchGymsEnsuringDefault(): List<Gym> {
+        var gyms = client.from("gyms").select().decodeList<GymDto>()
+        if (gyms.isEmpty()) {
+            // A parallel device may create it first; the unique name index makes that harmless.
+            runCatching { client.from("gyms").insert(NewGymDto(name = "Default")) }
+            gyms = client.from("gyms").select().decodeList<GymDto>()
+        }
+        return gyms.sortedBy { it.id }.map { Gym(id = it.id, name = it.name) }
     }
 }

@@ -3,6 +3,7 @@ package com.uhc.workouttracker.workout.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.uhc.workouttracker.authentication.domain.repository.AuthRepository
+import com.uhc.workouttracker.gym.domain.repository.GymRepository
 import com.uhc.workouttracker.muscle.domain.model.MuscleGroup
 import com.uhc.workouttracker.muscle.domain.repository.MuscleGroupRepository
 import com.uhc.workouttracker.workout.domain.model.MuscleWithExercises
@@ -13,22 +14,34 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ExerciseListViewModel(
     private val exerciseRepository: ExerciseRepository,
     private val authRepository: AuthRepository,
     private val progressionRepository: ExerciseProgressionRepository,
-    muscleGroupRepository: MuscleGroupRepository
+    muscleGroupRepository: MuscleGroupRepository,
+    gymRepository: GymRepository
 ) : ViewModel() {
 
     val muscles: StateFlow<List<MuscleGroup>> = muscleGroupRepository.observeMuscleGroups()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _exercisesGroupedByMuscle: StateFlow<List<MuscleWithExercises>> =
-        exerciseRepository.observeExercisesGroupedByMuscle()
+        gymRepository.observeActiveGym()
+            .map { it?.id }
+            .distinctUntilChanged()
+            .flatMapLatest { gymId ->
+                if (gymId == null) flowOf(emptyList()) else exerciseRepository.observeExercisesGroupedByMuscle(gymId)
+            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val progressions: StateFlow<Map<Long, ProgressionReadiness>> =

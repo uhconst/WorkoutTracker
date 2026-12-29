@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DropdownMenu
@@ -73,6 +74,8 @@ import com.uhc.workouttracker.workout.domain.model.Exercise
 import com.uhc.workouttracker.workout.domain.model.MuscleWithExercises
 import com.uhc.workouttracker.workout.domain.model.ProgressionReadiness
 import com.uhc.workouttracker.workout.domain.model.WeightLog
+import androidx.compose.foundation.layout.RowScope
+import com.uhc.workouttracker.gym.presentation.GymSwitcherHost
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -111,7 +114,8 @@ fun ExerciseListScreen(drawerState: DrawerState? = null) {
         },
         drawerState = drawerState,
         navController = navController,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        topBarActions = { GymSwitcherHost() }
     )
 }
 
@@ -130,7 +134,8 @@ internal fun ExerciseListLayout(
     drawerState: DrawerState? = null,
     navController: NavController? = null,
     snackbarHostState: SnackbarHostState? = null,
-    expandedState: SnapshotStateMap<Long, Boolean> = remember { mutableStateMapOf() }
+    expandedState: SnapshotStateMap<Long, Boolean> = remember { mutableStateMapOf() },
+    topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -138,6 +143,7 @@ internal fun ExerciseListLayout(
         title = "Exercises",
         drawerState = drawerState,
         snackbarHostState = snackbarHostState,
+        actions = topBarActions,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -210,6 +216,31 @@ internal fun ExerciseListLayout(
             if (isLoading && exercisesGroupedByMuscle.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
+                }
+            } else if (!isLoading && exercisesGroupedByMuscle.none { it.exercises.isNotEmpty() } && selectedMuscleIds.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(Theme.dimensions.spacing.large),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "No exercises here yet",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Add the first exercise for this gym.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Theme.dimensions.spacing.small)
+                    )
+                    Button(
+                        onClick = { onAddExercise(null) },
+                        modifier = Modifier.padding(top = Theme.dimensions.spacing.medium)
+                    ) {
+                        Text("Add exercise")
+                    }
                 }
             } else LazyColumn(
                 contentPadding = PaddingValues(Theme.dimensions.spacing.medium),

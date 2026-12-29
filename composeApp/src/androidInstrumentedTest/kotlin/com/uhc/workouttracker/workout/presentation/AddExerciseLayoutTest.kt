@@ -139,7 +139,7 @@ class AddExerciseLayoutTest {
             WorkoutTrackerTheme {
                 AddExerciseLayout(
                     muscleGroups = emptyList(),
-                    onSaveExercise = { _, _, _ -> called = true }
+                    onSaveExercise = { _, _, _, _ -> called = true }
                 )
             }
         }
@@ -157,7 +157,7 @@ class AddExerciseLayoutTest {
                 AddExerciseLayout(
                     muscleGroups = listOf(chest),
                     exercise = exercise1,
-                    onSaveExercise = { name, muscleGroupId, weight ->
+                    onSaveExercise = { name, muscleGroupId, weight, _ ->
                         capturedName = name
                         capturedMuscleGroupId = muscleGroupId
                         capturedWeight = weight
@@ -294,7 +294,7 @@ class AddExerciseLayoutTest {
                 AddExerciseLayout(
                     muscleGroups = listOf(chest),
                     exercise = exercise1,
-                    onDeleteExercise = { called = true }
+                    onDeleteExercise = { _ -> called = true }
                 )
             }
         }
@@ -312,7 +312,7 @@ class AddExerciseLayoutTest {
                 AddExerciseLayout(
                     muscleGroups = listOf(chest),
                     exercise = exercise1,
-                    onDeleteExercise = { called = true }
+                    onDeleteExercise = { _ -> called = true }
                 )
             }
         }

@@ -11,5 +11,13 @@ data class ExerciseDto(
     @SerialName("muscle_groups_id")
     val muscleGroupsId: Long? = null,
     @SerialName("weight_logs")
-    val weightLogs: List<WeightLogDto>? = null
+    val weightLogs: List<WeightLogDto>? = null,
+    @SerialName("exercise_gyms")
+    val exerciseGyms: List<ExerciseGymDto>? = null
+)
+
+@Serializable
+data class ExerciseGymDto(
+    @SerialName("gym_id")
+    val gymId: Long
 )
