@@ -336,4 +336,32 @@ class AddExerciseLayoutTest {
         composeTestRule.onNodeWithText("Delete").performClick()
         composeTestRule.onNodeWithText("Are you sure you want to delete this exercise? This action cannot be undone.").assertDoesNotExist()
     }
+
+    @Test
+    fun `muscle group preselected from initialMuscleGroupId when adding`() {
+        composeTestRule.setContent {
+            WorkoutTrackerTheme {
+                AddExerciseLayout(
+                    muscleGroups = listOf(chest, back),
+                    exercise = null,
+                    initialMuscleGroupId = 2L
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Back").assertIsDisplayed()
+    }
+
+    @Test
+    fun `edited exercise muscle group wins over initialMuscleGroupId`() {
+        composeTestRule.setContent {
+            WorkoutTrackerTheme {
+                AddExerciseLayout(
+                    muscleGroups = listOf(chest, back),
+                    exercise = exercise1,
+                    initialMuscleGroupId = 2L
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Chest").assertIsDisplayed()
+    }
 }

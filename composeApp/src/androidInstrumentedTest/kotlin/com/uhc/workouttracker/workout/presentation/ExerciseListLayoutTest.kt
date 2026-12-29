@@ -3,6 +3,7 @@ package com.uhc.workouttracker.workout.presentation
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.uhc.workouttracker.core.theme.WorkoutTrackerTheme
@@ -161,5 +162,20 @@ class ExerciseListLayoutTest {
         }
         composeTestRule.onNodeWithText("Bench Press").performClick()
         // No crash expected — navController is null so navigate is a no-op
+    }
+
+    @Test
+    fun `add exercise button is displayed and calls onAddExercise`() {
+        var clicked = false
+        composeTestRule.setContent {
+            WorkoutTrackerTheme {
+                ExerciseListLayout(
+                    muscles = listOf(bicepsMuscle),
+                    onAddExercise = { clicked = true }
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Add exercise").assertIsDisplayed().performClick()
+        assertEquals(true, clicked)
     }
 }

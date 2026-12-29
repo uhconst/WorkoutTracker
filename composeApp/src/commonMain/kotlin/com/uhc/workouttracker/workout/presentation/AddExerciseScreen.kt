@@ -81,7 +81,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun AddExerciseScreen(
     drawerState: DrawerState? = null,
-    exerciseId: Long? = null
+    exerciseId: Long? = null,
+    initialMuscleGroupId: Long? = null
 ) {
     val navController = LocalNavController.current
     val viewModel: AddExerciseViewModel = koinViewModel()
@@ -125,6 +126,7 @@ fun AddExerciseScreen(
     AddExerciseLayout(
         muscleGroups = muscles,
         exercise = editingExercise,
+        initialMuscleGroupId = initialMuscleGroupId,
         saveKey = saveKey,
         onSaveExercise = { name, muscleGroupId, weight ->
             viewModel.saveExercise(name, muscleGroupId, weight)
@@ -145,6 +147,7 @@ fun AddExerciseScreen(
 fun AddExerciseLayout(
     muscleGroups: List<MuscleGroup> = emptyList(),
     exercise: Exercise? = null,
+    initialMuscleGroupId: Long? = null,
     saveKey: Int = 0,
     onSaveExercise: (name: String, muscleGroupId: Long, weight: Double) -> Unit = { _, _, _ -> },
     onDeleteExercise: (() -> Unit)? = null,
@@ -154,9 +157,10 @@ fun AddExerciseLayout(
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var exerciseName by remember(exercise, saveKey) { mutableStateOf(exercise?.name ?: "") }
-    var selectedMuscleGroup by remember(exercise, muscleGroups, saveKey) {
+    var selectedMuscleGroup by remember(exercise, muscleGroups, saveKey, initialMuscleGroupId) {
         mutableStateOf(
-            exercise?.muscleGroupId?.let { id ->
+            // Editing wins; otherwise start on the muscle group the user came from (if any).
+            (exercise?.muscleGroupId ?: initialMuscleGroupId)?.let { id ->
                 muscleGroups.find { it.id == id }
             }
         )

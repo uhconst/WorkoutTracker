@@ -1,5 +1,7 @@
 package com.uhc.workouttracker
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -14,10 +16,16 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import com.uhc.workouttracker.core.sync.SyncEvents
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +58,13 @@ fun App() {
     val navController: NavHostController = rememberNavController()
     val hapticFeedback = rememberHapticFeedback()
     val authRepository: AuthRepository = koinInject()
+    val syncEvents: SyncEvents = koinInject()
+    val syncSnackbarHostState = remember { SnackbarHostState() }
+
+    // Background uploads outlive the screen that started them, so their failures surface app-wide.
+    LaunchedEffect(syncEvents) {
+        syncEvents.messages.collect { syncSnackbarHostState.showSnackbar(it) }
+    }
 
     CompositionLocalProvider(
         LocalNavController provides navController,
@@ -154,10 +169,18 @@ fun App() {
                         }
                     }
                 ) {
-                    TicketMasterNavHost(
-                        navController = navController,
-                        drawerState = drawerState
-                    )
+                    Box {
+                        TicketMasterNavHost(
+                            navController = navController,
+                            drawerState = drawerState
+                        )
+                        SnackbarHost(
+                            hostState = syncSnackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                        )
+                    }
                 }
             }
         }

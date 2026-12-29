@@ -16,7 +16,7 @@ import com.uhc.workouttracker.core.db.entity.WeightLogEntity
 
 @Database(
     entities = [MuscleGroupEntity::class, ExerciseEntity::class, WeightLogEntity::class, ExerciseProgressionEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @ConstructedBy(WorkoutTrackerDatabaseConstructor::class)
@@ -54,6 +54,15 @@ abstract class WorkoutTrackerDatabase : RoomDatabase() {
                     "exercise_id INTEGER NOT NULL PRIMARY KEY, " +
                     "readiness TEXT NOT NULL DEFAULT 'ON_TRACK')"
                 ).use { it.step() }
+            }
+        }
+
+        // Outbox columns: existing rows are treated as already synced.
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.prepare("ALTER TABLE exercise_progressions ADD COLUMN synced_readiness TEXT").use { it.step() }
+                connection.prepare("ALTER TABLE exercise_progressions ADD COLUMN pending INTEGER NOT NULL DEFAULT 0").use { it.step() }
+                connection.prepare("UPDATE exercise_progressions SET synced_readiness = readiness").use { it.step() }
             }
         }
     }

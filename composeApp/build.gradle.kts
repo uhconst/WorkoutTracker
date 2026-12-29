@@ -46,6 +46,7 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.play.services.wearable)
             implementation(libs.koin.android)
+            implementation(libs.androidx.work.runtime)
         }
         commonMain.dependencies {
             implementation(libs.room.runtime)

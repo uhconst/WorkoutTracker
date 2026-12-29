@@ -12,19 +12,39 @@ class RoomExerciseProgressionLocalDataSource(
 
     override fun observeAll(): Flow<Map<Long, ProgressionReadiness>> =
         dao.observeAll().map { list ->
-            println("[Progression] Room emitting ${list.size} rows: ${list.map { "${it.exerciseId}=${it.readiness}" }}")
             list.associate { it.exerciseId to it.readiness.toProgressionReadiness() }
         }
 
-    override suspend fun upsert(exerciseId: Long, readiness: ProgressionReadiness) {
-        println("[Progression] Room upsert: exerciseId=$exerciseId readiness=$readiness")
-        dao.upsert(ExerciseProgressionEntity(exerciseId = exerciseId, readiness = readiness.name))
-        println("[Progression] Room upsert complete")
+    override suspend fun setReadiness(exerciseId: Long, readiness: ProgressionReadiness) {
+        // UPDATE first so an existing row keeps its synced_readiness; both statements are atomic on their own.
+        if (dao.updateReadiness(exerciseId, readiness.name) == 0) {
+            dao.insertIfAbsent(
+                ExerciseProgressionEntity(
+                    exerciseId = exerciseId,
+                    readiness = readiness.name,
+                    syncedReadiness = null,
+                    pending = true
+                )
+            )
+            // Lost an insert race with another writer: apply our value on top of their row.
+            dao.updateReadiness(exerciseId, readiness.name)
+        }
     }
 
-    override suspend fun reset(exerciseId: Long) {
-        println("[Progression] Room reset: exerciseId=$exerciseId")
-        dao.resetToOnTrack(exerciseId)
+    override suspend fun getPending(): List<PendingProgression> =
+        dao.getPending().map { PendingProgression(it.exerciseId, it.readiness.toProgressionReadiness()) }
+
+    override suspend fun markSynced(exerciseId: Long, readiness: ProgressionReadiness) {
+        dao.markSynced(exerciseId, readiness.name)
+    }
+
+    override suspend fun rollback(exerciseId: Long, rejected: ProgressionReadiness) {
+        dao.revertToSynced(exerciseId, rejected.name)
+        dao.deleteUnsynced(exerciseId, rejected.name)
+    }
+
+    override suspend fun clear() {
+        dao.deleteAll()
     }
 
     private fun String.toProgressionReadiness(): ProgressionReadiness =

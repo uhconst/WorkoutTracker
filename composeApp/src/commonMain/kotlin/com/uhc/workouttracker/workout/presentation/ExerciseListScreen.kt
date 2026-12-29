@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -36,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +104,11 @@ fun ExerciseListScreen(drawerState: DrawerState? = null) {
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
         onMuscleSelected = viewModel::selectMuscleFilter,
+        onAddExercise = { muscleGroupId ->
+            navController?.navigate(NavRoute.AddExerciseDestination(muscleGroupId = muscleGroupId)) {
+                launchSingleTop = true
+            }
+        },
         drawerState = drawerState,
         navController = navController,
         snackbarHostState = snackbarHostState
@@ -119,6 +126,7 @@ internal fun ExerciseListLayout(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onMuscleSelected: (Long?) -> Unit = {},
+    onAddExercise: (muscleGroupId: Long?) -> Unit = {},
     drawerState: DrawerState? = null,
     navController: NavController? = null,
     snackbarHostState: SnackbarHostState? = null,
@@ -129,7 +137,20 @@ internal fun ExerciseListLayout(
     WorkoutTrackerAppBar(
         title = "Exercises",
         drawerState = drawerState,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    haptic.perform(HapticType.Selection)
+                    // Preselect only when the filter points at exactly one muscle group.
+                    onAddExercise(selectedMuscleIds.singleOrNull())
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add exercise")
+            }
+        }
     ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,

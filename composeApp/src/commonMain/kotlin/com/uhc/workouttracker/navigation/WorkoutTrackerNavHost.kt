@@ -68,7 +68,11 @@ fun TicketMasterNavHost(
             }
             composable<NavRoute.AddExerciseDestination> { backStackEntry ->
                 val args = backStackEntry.toRoute<NavRoute.AddExerciseDestination>()
-                AddExerciseScreen(drawerState = drawerState, exerciseId = args.exerciseId)
+                AddExerciseScreen(
+                    drawerState = drawerState,
+                    exerciseId = args.exerciseId,
+                    initialMuscleGroupId = args.muscleGroupId
+                )
             }
             composable<NavRoute.ExerciseProgressionGraphDestination> { backStackEntry ->
                 val args = backStackEntry.toRoute<NavRoute.ExerciseProgressionGraphDestination>()
