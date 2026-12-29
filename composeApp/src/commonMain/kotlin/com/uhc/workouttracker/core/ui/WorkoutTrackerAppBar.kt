@@ -27,6 +27,7 @@ fun WorkoutTrackerAppBar(
     title: String = "",
     drawerState: DrawerState?,
     snackbarHostState: SnackbarHostState? = null,
+    floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -57,6 +58,7 @@ fun WorkoutTrackerAppBar(
                 scrollBehavior = scrollBehavior,
             )
         },
+        floatingActionButton = floatingActionButton,
         snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         content = content
     )

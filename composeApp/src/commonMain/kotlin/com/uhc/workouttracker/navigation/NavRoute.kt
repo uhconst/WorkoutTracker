@@ -11,7 +11,15 @@ sealed class NavRoute {
     @Serializable
     data object MuscleGroupsDestination: NavRoute()
     @Serializable
-    data class AddExerciseDestination(val exerciseId: Long? = null): NavRoute()
+    data class AddExerciseDestination(
+        val exerciseId: Long? = null,
+        val muscleGroupId: Long? = null
+    ): NavRoute()
     @Serializable
     data class ExerciseProgressionGraphDestination(val exerciseId: Long, val exerciseName: String): NavRoute()
+    @Serializable
+    data class ProgressionReadinessDestination(
+        val exerciseId: Long,
+        val exerciseName: String
+    ) : NavRoute()
 }
