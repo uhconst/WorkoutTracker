@@ -16,7 +16,8 @@ val androidDatabaseModule = module {
             WorkoutTrackerDatabase.MIGRATION_1_2,
             WorkoutTrackerDatabase.MIGRATION_2_3,
             WorkoutTrackerDatabase.MIGRATION_3_4,
-            WorkoutTrackerDatabase.MIGRATION_4_5
+            WorkoutTrackerDatabase.MIGRATION_4_5,
+            WorkoutTrackerDatabase.MIGRATION_5_6
         ).build()
     }
     // WorkManager retries pending uploads once the network is back, even if the app was closed.

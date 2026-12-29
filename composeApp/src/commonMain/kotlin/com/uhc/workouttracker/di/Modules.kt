@@ -9,6 +9,11 @@ import com.uhc.workouttracker.core.sync.ExerciseProgressionSyncer
 import com.uhc.workouttracker.core.sync.ProgressionSyncer
 import com.uhc.workouttracker.core.sync.SyncEvents
 import com.uhc.workouttracker.core.sync.SyncManager
+import com.uhc.workouttracker.gym.data.local.GymLocalDataSource
+import com.uhc.workouttracker.gym.data.local.RoomGymLocalDataSource
+import com.uhc.workouttracker.gym.data.repository.RoomGymRepositoryImpl
+import com.uhc.workouttracker.gym.domain.repository.GymRepository
+import com.uhc.workouttracker.gym.presentation.GymsViewModel
 import com.uhc.workouttracker.muscle.data.local.MuscleGroupLocalDataSource
 import com.uhc.workouttracker.muscle.data.local.RoomMuscleGroupLocalDataSource
 import com.uhc.workouttracker.muscle.data.repository.RoomMuscleGroupRepositoryImpl
@@ -63,6 +68,9 @@ val dataModule = module {
             sessionClient = get()
         )
     }
+    single { get<WorkoutTrackerDatabase>().gymDao() }
+    single<GymLocalDataSource> { RoomGymLocalDataSource(get()) }
+    single<GymRepository> { RoomGymRepositoryImpl(get(), get()) }
     single<ExerciseProgressionRepository> { RoomExerciseProgressionRepositoryImpl(get(), get()) }
 }
 
@@ -73,6 +81,7 @@ val viewModelModule = module {
     viewModelOf(::AddExerciseViewModel)
     viewModelOf(::ExerciseProgressionGraphViewModel)
     viewModelOf(::ProgressionReadinessViewModel)
+    viewModelOf(::GymsViewModel)
 }
 
 val supabaseModule = module {

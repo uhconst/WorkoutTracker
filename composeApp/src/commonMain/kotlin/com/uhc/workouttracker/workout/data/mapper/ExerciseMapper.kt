@@ -14,7 +14,8 @@ fun ExerciseDto.toDomain() = Exercise(
     name = name,
     description = description,
     muscleGroupId = muscleGroupsId,
-    weightLogs = weightLogs?.map { it.toDomain() } ?: emptyList()
+    weightLogs = weightLogs?.map { it.toDomain() } ?: emptyList(),
+    gymIds = exerciseGyms?.map { it.gymId }?.sorted() ?: emptyList()
 )
 
 fun MuscleWithExercisesDto.toDomain() = MuscleWithExercises(

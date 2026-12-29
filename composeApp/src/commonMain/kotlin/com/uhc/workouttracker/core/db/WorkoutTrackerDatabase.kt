@@ -8,15 +8,22 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import com.uhc.workouttracker.core.db.dao.ExerciseDao
 import com.uhc.workouttracker.core.db.dao.ExerciseProgressionDao
+import com.uhc.workouttracker.core.db.dao.GymDao
 import com.uhc.workouttracker.core.db.dao.MuscleGroupDao
+import com.uhc.workouttracker.core.db.entity.AppSettingEntity
 import com.uhc.workouttracker.core.db.entity.ExerciseEntity
+import com.uhc.workouttracker.core.db.entity.ExerciseGymEntity
+import com.uhc.workouttracker.core.db.entity.GymEntity
 import com.uhc.workouttracker.core.db.entity.ExerciseProgressionEntity
 import com.uhc.workouttracker.core.db.entity.MuscleGroupEntity
 import com.uhc.workouttracker.core.db.entity.WeightLogEntity
 
 @Database(
-    entities = [MuscleGroupEntity::class, ExerciseEntity::class, WeightLogEntity::class, ExerciseProgressionEntity::class],
-    version = 5,
+    entities = [
+        MuscleGroupEntity::class, ExerciseEntity::class, WeightLogEntity::class, ExerciseProgressionEntity::class,
+        GymEntity::class, ExerciseGymEntity::class, AppSettingEntity::class
+    ],
+    version = 6,
     exportSchema = true
 )
 @ConstructedBy(WorkoutTrackerDatabaseConstructor::class)
@@ -24,6 +31,7 @@ abstract class WorkoutTrackerDatabase : RoomDatabase() {
     abstract fun muscleGroupDao(): MuscleGroupDao
     abstract fun exerciseDao(): ExerciseDao
     abstract fun exerciseProgressionDao(): ExerciseProgressionDao
+    abstract fun gymDao(): GymDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -63,6 +71,21 @@ abstract class WorkoutTrackerDatabase : RoomDatabase() {
                 connection.prepare("ALTER TABLE exercise_progressions ADD COLUMN synced_readiness TEXT").use { it.step() }
                 connection.prepare("ALTER TABLE exercise_progressions ADD COLUMN pending INTEGER NOT NULL DEFAULT 0").use { it.step() }
                 connection.prepare("UPDATE exercise_progressions SET synced_readiness = readiness").use { it.step() }
+            }
+        }
+
+        // Gyms: new tables only. Cached exercises have no gym links until the next sync;
+        // ExerciseDao.observeByGym shows every exercise while no links exist.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.prepare("CREATE TABLE IF NOT EXISTS gyms (id INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY(id))").use { it.step() }
+                connection.prepare(
+                    "CREATE TABLE IF NOT EXISTS exercise_gyms (exercise_id INTEGER NOT NULL, gym_id INTEGER NOT NULL, " +
+                    "PRIMARY KEY(exercise_id, gym_id), " +
+                    "FOREIGN KEY(exercise_id) REFERENCES exercises(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                ).use { it.step() }
+                connection.prepare("CREATE INDEX IF NOT EXISTS index_exercise_gyms_gym_id ON exercise_gyms (gym_id)").use { it.step() }
+                connection.prepare("CREATE TABLE IF NOT EXISTS app_settings (`key` TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(`key`))").use { it.step() }
             }
         }
     }

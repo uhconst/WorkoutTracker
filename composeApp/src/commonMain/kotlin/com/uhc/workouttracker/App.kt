@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ fun App() {
                     currentRoute.contains("WorkoutListDestination") -> 0
                     currentRoute.contains("MuscleGroupsDestination") -> 1
                     currentRoute.contains("AddExerciseDestination") -> 2
+                    currentRoute.contains("GymsDestination") -> 3
                     else -> 0
                 }
 
@@ -118,6 +120,15 @@ fun App() {
                         onClick = {
                             navController.navigate(NavRoute.AddExerciseDestination()) {
                                 popUpTo(NavRoute.WorkoutListDestination) { inclusive = true }
+                            }
+                        }
+                    ),
+                    NavigationItem(
+                        title = "Gyms",
+                        icon = { Icon(Icons.Default.Place, contentDescription = "Gyms") },
+                        onClick = {
+                            navController.navigate(NavRoute.GymsDestination) {
+                                popUpTo(NavRoute.GymsDestination) { inclusive = true }
                             }
                         }
                     ),

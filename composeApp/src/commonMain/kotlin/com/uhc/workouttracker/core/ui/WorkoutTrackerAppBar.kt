@@ -1,6 +1,7 @@
 package com.uhc.workouttracker.core.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.DrawerState
@@ -27,6 +28,7 @@ fun WorkoutTrackerAppBar(
     title: String = "",
     drawerState: DrawerState?,
     snackbarHostState: SnackbarHostState? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -55,6 +57,7 @@ fun WorkoutTrackerAppBar(
                         )
                     }
                 },
+                actions = actions,
                 scrollBehavior = scrollBehavior,
             )
         },

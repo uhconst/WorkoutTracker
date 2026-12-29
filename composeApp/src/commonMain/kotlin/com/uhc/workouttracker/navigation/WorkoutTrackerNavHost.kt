@@ -20,6 +20,7 @@ import androidx.navigation.toRoute
 import com.uhc.workouttracker.authentication.domain.model.AuthState
 import com.uhc.workouttracker.authentication.domain.repository.AuthRepository
 import com.uhc.workouttracker.authentication.presentation.LoginScreen
+import com.uhc.workouttracker.gym.presentation.GymsScreen
 import com.uhc.workouttracker.muscle.presentation.MuscleGroupsScreen
 import com.uhc.workouttracker.workout.presentation.AddExerciseScreen
 import com.uhc.workouttracker.workout.presentation.ExerciseListScreen
@@ -65,6 +66,9 @@ fun TicketMasterNavHost(
             }
             composable<NavRoute.MuscleGroupsDestination> {
                 MuscleGroupsScreen(drawerState = drawerState)
+            }
+            composable<NavRoute.GymsDestination> {
+                GymsScreen(drawerState = drawerState)
             }
             composable<NavRoute.AddExerciseDestination> { backStackEntry ->
                 val args = backStackEntry.toRoute<NavRoute.AddExerciseDestination>()

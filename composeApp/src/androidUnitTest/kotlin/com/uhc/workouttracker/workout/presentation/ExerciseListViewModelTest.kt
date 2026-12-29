@@ -26,6 +26,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import com.uhc.workouttracker.gym.domain.model.Gym
+import com.uhc.workouttracker.gym.domain.repository.GymRepository
 import org.junit.Before
 import org.junit.Test
 
@@ -35,6 +37,8 @@ class ExerciseListViewModelTest {
     private val authRepo = mockk<AuthRepository>(relaxed = true)
     private val progressionRepo = mockk<ExerciseProgressionRepository>(relaxed = true)
     private val muscleRepo = mockk<MuscleGroupRepository>(relaxed = true)
+    private val gymRepo = mockk<GymRepository>(relaxed = true)
+    private val activeGymFlow = MutableStateFlow<Gym?>(Gym(1L, "Default"))
     private lateinit var vm: ExerciseListViewModel
 
     private val weightLog1 = WeightLog(id = 1L, weight = 20f, exerciseId = 1L)
@@ -50,10 +54,11 @@ class ExerciseListViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { muscleRepo.observeMuscleGroups() } returns flowOf(emptyList())
-        every { exerciseRepo.observeExercisesGroupedByMuscle() } returns exercisesFlow
+        every { gymRepo.observeActiveGym() } returns activeGymFlow
+        every { exerciseRepo.observeExercisesGroupedByMuscle(any()) } returns exercisesFlow
         every { progressionRepo.observeAll() } returns progressionsFlow
         coEvery { authRepo.refreshSession() } just Runs
-        vm = ExerciseListViewModel(exerciseRepo, authRepo, progressionRepo, muscleRepo)
+        vm = ExerciseListViewModel(exerciseRepo, authRepo, progressionRepo, muscleRepo, gymRepo)
     }
 
     @After
@@ -228,5 +233,27 @@ class ExerciseListViewModelTest {
         coEvery { exerciseRepo.getExercisesGroupedByMuscle() } throws RuntimeException("offline")
         vm.refresh()
         assertNull(vm.error.value)
+    }
+
+    @Test
+    fun `switching gym re-queries exercises for the new gym`() = runTest {
+        val gym2Flow = MutableStateFlow(listOf(chestGroup))
+        every { exerciseRepo.observeExercisesGroupedByMuscle(2L) } returns gym2Flow
+        exercisesFlow.value = listOf(bicepsGroup)
+        vm.filteredExercises.test {
+            assertEquals(listOf(bicepsGroup), awaitItem())
+            activeGymFlow.value = Gym(2L, "Downtown")
+            assertEquals(listOf(chestGroup), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `no active gym yields an empty list`() = runTest {
+        activeGymFlow.value = null
+        vm.filteredExercises.test {
+            assertEquals(emptyList<MuscleWithExercises>(), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }
